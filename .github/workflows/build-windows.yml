@@ -1,0 +1,43 @@
+name: build-windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.1.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pyinstaller
+      - name: Build one-file exe
+        run: |
+          Set-Content -Path winget_launcher.py -Value @'
+          import sys
+          from tonight.cli import main
+          if __name__ == "__main__":
+              sys.exit(main())
+          '@
+          pyinstaller --onefile --name tonight winget_launcher.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test - help
+        run: |
+          .\dist\tonight.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test - real run
+        run: |
+          .\dist\tonight.exe plan examples/targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out plan.csv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path plan.csv)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tonight-exe
+          path: dist/tonight.exe
