@@ -19,11 +19,13 @@ import re
 import warnings
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 
 from astropy import units as u
 from astropy.coordinates import Angle, EarthLocation, SkyCoord, get_body
+from astropy.table import Table
 from astropy.time import Time
 from astropy.utils import iers
 
@@ -142,56 +144,78 @@ def _parse_dec(text: str, where: str) -> float:
 
 
 def parse_targets(path: str) -> tuple[list[Target], bool]:
-    """Read the targets CSV. Returns (targets, has_priority_column)."""
+    """Read a local target list. Returns (targets, has_priority_column)."""
+    suffix = Path(path).suffix.lower()
+    formats = {".fits": "fits", ".fit": "fits", ".vot": "votable", ".xml": "votable"}
+    if suffix == ".csv":
+        try:
+            with open(path, newline="", encoding="utf-8-sig") as fh:
+                reader = csv.DictReader(fh)
+                return _parse_rows(path, reader.fieldnames, reader, first_row=2)
+        except OSError as exc:
+            raise TonightError(f"cannot read targets file {path!r}: {exc.strerror or exc}") from None
+    if suffix not in formats:
+        raise TonightError("expected a targets file ending in .csv, .fits, .fit, .vot or .xml")
+
     try:
-        fh = open(path, newline="", encoding="utf-8-sig")
-    except OSError as exc:
-        raise TonightError(f"cannot read targets file {path!r}: {exc.strerror or exc}") from None
-    with fh:
-        reader = csv.DictReader(fh)
-        if reader.fieldnames is None:
-            raise TonightError(f"targets file {path!r} is empty")
-        fields = {f.strip().lower(): f for f in reader.fieldnames if f}
-        missing = [c for c in ("name", "ra", "dec") if c not in fields]
-        if missing:
-            raise TonightError(
-                f"targets file {path!r} is missing required column(s): "
-                + ", ".join(missing)
-                + " (required: name, ra, dec; optional: priority)"
-            )
-        has_priority = "priority" in fields
-        targets: list[Target] = []
-        for lineno, row in enumerate(reader, start=2):
-            name = (row.get(fields["name"]) or "").strip()
-            ra_raw = (row.get(fields["ra"]) or "").strip()
-            dec_raw = (row.get(fields["dec"]) or "").strip()
-            if not name and not ra_raw and not dec_raw:
-                continue  # blank line
-            where = f"{path} row {lineno}" + (f" ({name})" if name else "")
-            if not name:
-                raise TonightError(f"{path} row {lineno}: target has no name")
-            ra = _parse_ra(ra_raw, where)
-            dec = _parse_dec(dec_raw, where)
-            if not -90.0 <= dec <= 90.0:
-                raise TonightError(f"{where}: Dec {dec} is outside -90..90")
-            priority = 0.0
-            if has_priority:
-                raw = (row.get(fields["priority"]) or "").strip()
-                if raw:
-                    try:
-                        priority = float(raw)
-                    except ValueError:
-                        raise TonightError(
-                            f"{where}: priority {raw!r} is not a number"
-                        ) from None
-                    if not math.isfinite(priority):
-                        raise TonightError(
-                            f"{where}: priority {raw!r} is not a finite number"
-                        )
-            targets.append(
-                Target(name=name, coord=SkyCoord(ra=ra * u.deg, dec=dec * u.deg),
-                       priority=priority)
-            )
+        with open(path, "rb") as fh:
+            table = Table.read(fh, format=formats[suffix])
+    except Exception as exc:
+        raise TonightError(f"cannot read targets file {path!r}: {exc}") from None
+
+    keys = [key for key in table.colnames
+            if key.strip().lower() in ("name", "ra", "dec", "priority")]
+    rows = (
+        {key: "" if np.ma.is_masked(row[key]) else str(row[key]) for key in keys}
+        for row in table
+    )
+    return _parse_rows(path, table.colnames, rows, first_row=1)
+
+
+def _parse_rows(path, columns, rows, first_row):
+    if columns is None:
+        raise TonightError(f"targets file {path!r} is empty")
+    fields = {f.strip().lower(): f for f in columns if f}
+    missing = [c for c in ("name", "ra", "dec") if c not in fields]
+    if missing:
+        raise TonightError(
+            f"targets file {path!r} is missing required column(s): "
+            + ", ".join(missing)
+            + " (required: name, ra, dec; optional: priority)"
+        )
+    has_priority = "priority" in fields
+    targets: list[Target] = []
+    for lineno, row in enumerate(rows, start=first_row):
+        name = (row.get(fields["name"]) or "").strip()
+        ra_raw = (row.get(fields["ra"]) or "").strip()
+        dec_raw = (row.get(fields["dec"]) or "").strip()
+        if not name and not ra_raw and not dec_raw:
+            continue  # blank line
+        where = f"{path} row {lineno}" + (f" ({name})" if name else "")
+        if not name:
+            raise TonightError(f"{path} row {lineno}: target has no name")
+        ra = _parse_ra(ra_raw, where)
+        dec = _parse_dec(dec_raw, where)
+        if not -90.0 <= dec <= 90.0:
+            raise TonightError(f"{where}: Dec {dec} is outside -90..90")
+        priority = 0.0
+        if has_priority:
+            raw = (row.get(fields["priority"]) or "").strip()
+            if raw:
+                try:
+                    priority = float(raw)
+                except ValueError:
+                    raise TonightError(
+                        f"{where}: priority {raw!r} is not a number"
+                    ) from None
+                if not math.isfinite(priority):
+                    raise TonightError(
+                        f"{where}: priority {raw!r} is not a finite number"
+                    )
+        targets.append(
+            Target(name=name, coord=SkyCoord(ra=ra * u.deg, dec=dec * u.deg),
+                   priority=priority)
+        )
     if not targets:
         raise TonightError(f"no targets found in {path!r}")
     return targets, has_priority

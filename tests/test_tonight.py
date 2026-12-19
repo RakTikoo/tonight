@@ -11,9 +11,11 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 from astropy import units as u
 from astropy.coordinates import SkyCoord, get_body
+from astropy.table import Table
 from astropy.time import Time
 
 from tonight.cli import main
@@ -25,6 +27,7 @@ from tonight.core import (
     parse_site,
     parse_targets,
     plan_night,
+    write_plan_csv,
 )
 
 SITE = "-31.2733,-70.7033,2300"
@@ -55,6 +58,50 @@ def run_cli(argv):
     with redirect_stdout(out), redirect_stderr(err):
         code = main(argv)
     return code, out.getvalue(), err.getvalue()
+
+
+class TestTargetFormats(unittest.TestCase):
+    def test_example_plan_matches_csv(self):
+        example = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        expected = plan_for(example.read_text(encoding="utf-8"))
+        table = Table.read(example, format="ascii.csv")
+        with tempfile.TemporaryDirectory() as tmp:
+            reference = Path(tmp) / "reference.csv"
+            write_plan_csv(expected, str(reference))
+            for suffix, fmt in [(".fits", "fits"), (".vot", "votable")]:
+                with self.subTest(suffix=suffix):
+                    path = Path(tmp) / ("targets" + suffix)
+                    table.write(path, format=fmt)
+                    targets, priority = parse_targets(str(path))
+                    self.assertTrue(priority)
+                    plan = plan_night(parse_site(SITE), targets, DATE, has_priority=priority)
+                    self.assertEqual(format_summary(plan), format_summary(expected))
+                    output = Path(tmp) / "plan.csv"
+                    write_plan_csv(plan, str(output))
+                    self.assertEqual(output.read_bytes(), reference.read_bytes())
+
+    def test_missing_column_for_both_table_formats(self):
+        table = Table({"name": ["Origin"], "ra": [0.0]})
+        with tempfile.TemporaryDirectory() as tmp:
+            for suffix, fmt in [(".fit", "fits"), (".xml", "votable")]:
+                with self.subTest(suffix=suffix):
+                    path = Path(tmp) / ("targets" + suffix)
+                    table.write(path, format=fmt)
+                    with self.assertRaisesRegex(TonightError, r"missing required column\(s\): dec"):
+                        parse_targets(str(path))
+
+    def test_zero_coordinates_without_priority(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "targets.FITS"
+            Table({"name": ["Origin"], "ra": [0], "dec": [0]}).write(path, format="fits")
+            targets, priority = parse_targets(str(path))
+            self.assertFalse(priority)
+            self.assertEqual(targets[0].coord.ra.deg, 0)
+            self.assertEqual(targets[0].coord.dec.deg, 0)
+
+    def test_unknown_extension_lists_formats(self):
+        with self.assertRaisesRegex(TonightError, r"\.csv.*\.fits.*\.fit.*\.vot.*\.xml"):
+            parse_targets("targets.txt")
 
 
 class TestObservableRanking(unittest.TestCase):
