@@ -2,7 +2,7 @@
 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/RakTikoo/tonight)
 
-**Give it a CSV of targets, an observing site and a date — get back a ranked observing plan for that night: when each target is up, how good it gets, and in what order to observe.**
+**Give it a CSV, FITS or VOTable target list, an observing site and a date — get back a ranked observing plan for that night: when each target is up, how good it gets, and in what order to observe.**
 
 
 ![tonight terminal demo](docs/demo.gif)
@@ -54,7 +54,8 @@ scoop install tonight
 $ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out plan.csv
 ```
 
-- `targets.csv` — columns `name,ra,dec` plus an optional `priority`.
+- Use a CSV (`.csv`), FITS (`.fits`, `.fit`) or VOTable (`.vot`, `.xml`) file
+  with columns `name,ra,dec` plus an optional `priority`.
   RA/Dec may be plain degrees (`83.822`, `-5.391`) or sexagesimal
   (`05:35:17.3`, `-05:23:28` — RA in hours, Dec in degrees).
 - `--site` — `"lat,lon,height_m"`: latitude and longitude in degrees
@@ -78,7 +79,7 @@ with a plain reason ("never rises above airmass 2 at this site",
 "up in daylight only", …). Dates with no astronomical night at all
 (high-latitude summer) are reported cleanly, not crashed on.
 
-**Ranking:** if the CSV has a `priority` column, higher priority is
+**Ranking:** if the target list has a `priority` column, higher priority is
 scheduled first. Within that (or with no priority column), longer
 observable windows come first, then lower minimum airmass.
 

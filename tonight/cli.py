@@ -19,12 +19,12 @@ from .core import (
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="tonight",
-        description="Plan one night of observing: give it a CSV of targets, "
+        description="Plan one night of observing: give it a target list, "
         "a site and a date, and get back a ranked plan for that night.",
     )
     sub = p.add_subparsers(dest="command", required=True)
     plan = sub.add_parser("plan", help="build the plan for one night")
-    plan.add_argument("targets", help="CSV of targets: name, ra, dec [, priority]")
+    plan.add_argument("targets", help="CSV, FITS or VOTable with name, ra, dec [, priority]")
     plan.add_argument(
         "--site",
         required=True,
