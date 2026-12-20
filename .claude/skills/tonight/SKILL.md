@@ -1,6 +1,6 @@
 ---
 name: tonight
-description: Plan one night of telescope observing from a CSV of targets (name, ra, dec, optional priority), a site given as coordinates, and a date. It works out each target's observable window (airmass under 2), minimum airmass, best time and Moon separation, and returns a ranked plan with reasons for unobservable targets. Use when asked what is observable tonight, to plan an observing session, rank targets for a night, or find when a target is up from a site. Not for time conversion to BJD_TDB (use bjd), cross-matching catalogues (use epochmatch), or FITS night logs (use fitslog).
+description: Plan one night of telescope observing from a CSV, FITS or VOTable list of targets (name, ra, dec, optional priority), a site given as coordinates, and a date. It works out each target's observable window (airmass under 2), minimum airmass, best time and Moon separation, and returns a ranked plan with reasons for unobservable targets. Use when asked what is observable tonight, to plan an observing session, rank targets for a night, or find when a target is up from a site. Not for time conversion to BJD_TDB (use bjd), cross-matching catalogues (use epochmatch), or FITS night logs (use fitslog).
 license: MIT
 compatibility: Requires Python 3.10+ with Astropy and astroplan. Installing needs network access to GitHub; the tool itself runs fully offline (bundled IERS-B data, downloads disabled).
 ---
@@ -10,7 +10,7 @@ compatibility: Requires Python 3.10+ with Astropy and astroplan. Installing need
 ## What this tool does
 
 tonight builds a ranked observing plan for one night at one site. For
-each target in a CSV it computes the window where airmass is under 2,
+each target in a list it computes the window where airmass is under 2,
 the minimum airmass and when it occurs, and the Moon separation at that
 moment; targets that never get observable are listed separately with a
 plain reason. It plans — it does not control a telescope.
@@ -29,7 +29,7 @@ This provides the `tonight` command.
 tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out plan.csv
 ```
 
-- `targets.csv` has columns `name,ra,dec` plus an optional `priority`.
+- Input files (`.csv`, `.fits`, `.fit`, `.vot` or `.xml`) have columns `name,ra,dec` plus an optional `priority`.
   RA/Dec may be plain degrees or sexagesimal (RA in hours, Dec in
   degrees).
 - `--site` is `"lat,lon,height_m"` — degrees (south/west negative),
