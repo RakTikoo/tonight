@@ -18,8 +18,10 @@ plain reason. It plans — it does not control a telescope.
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/tonight
+pip install tonight
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/tonight`
 
 This provides the `tonight` command.
 

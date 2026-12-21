@@ -10,8 +10,10 @@
 ## Install
 
 ```console
-$ pip install git+https://github.com/RakTikoo/tonight
+$ pip install tonight
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/tonight`
 
 Needs Python 3.10+; installs astropy and astroplan. Everything runs
 **offline** — the site is given as coordinates (never a name lookup),
