@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results — tonight by RakTikoo</title>
+<meta name="description" content="tonight's own numbers, taken from the repository README on 2026-12-22: the worked demo plan for 2026-12-15 and version 0.1.1. The README states no test count, so none is claimed here.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Measured results</h1>
+
+<p>These are tonight's own numbers, taken from the
+<a href="https://github.com/RakTikoo/tonight">repository</a>
+README on 2026-12-22 (tonight 0.1.1). The README states few
+numbers, so this page is short rather than padded.</p>
+
+<h2>The worked demo</h2>
+
+<p>The README's demo plans the shipped
+<code>examples/targets.csv</code> (5 targets) for a site near
+Cerro Tololo, Chile, on the night of 2026-12-15:</p>
+
+<table>
+  <tr><th>Measure</th><th>Value in the README demo</th></tr>
+  <tr><td>Astronomical night</td><td>2026-12-16 01:21 UTC → 2026-12-16 07:54 UTC</td></tr>
+  <tr><td>Moon illumination that night</td><td>40%</td></tr>
+  <tr><td>Targets ranked observable</td><td>4</td></tr>
+  <tr><td>Targets listed unobservable</td><td>1 (M31 — never rises above airmass 2 at this site)</td></tr>
+  <tr><td>Best airmass in the plan</td><td>1.11 (M42 Orion Nebula, at 04:40 UTC)</td></tr>
+  <tr><td>Version the README's release links point to</td><td>0.1.1</td></tr>
+</table>
+
+<h2>The test suite</h2>
+
+<pre><code>$ python3 run_tests.py</code></pre>
+
+<p>The README gives this command for running the tests but
+states no test count, so no count is claimed on this page.</p>
+
+<h2>What is not measured</h2>
+
+<ul>
+  <li><strong>No accuracy measurement against another planner is reported here.</strong> The README describes the accuracy as planning-grade — airmass on a 5-minute grid, good to a few minutes — and the IERS-B versus IERS-A difference as well under a second of time; those are the README's characterisations, not a benchmark reported on this page.</li>
+  <li>The demo is one night at one site from the project's own example file. It shows the output format; it is not a survey of sites or seasons.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/tonight">tonight by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

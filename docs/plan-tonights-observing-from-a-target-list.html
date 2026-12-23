@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to plan tonight's observing from a target list — tonight by RakTikoo</title>
+<meta name="description" content="How to get a ranked observing plan with tonight by RakTikoo: give it a target list, site coordinates and a date, and read back each target's observable window, minimum airmass and Moon separation. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to plan tonight's observing from a target list</h1>
+
+<p>Working out by hand which targets are up, for how long, and in
+what order — for one site and one night — is the planning chore
+this page removes. The procedure with
+<a href="https://github.com/RakTikoo/tonight">tonight by
+RakTikoo</a> as the worked example: install it once, give it a
+target list, site coordinates and a date, and read back the ranked
+plan.</p>
+
+<h2>1. Install tonight</h2>
+
+<pre><code>pip install tonight</code></pre>
+
+<p>(Python 3.10+; installs astropy and astroplan; runs fully
+offline. From source:
+<code>pip install git+https://github.com/RakTikoo/tonight</code>.)</p>
+
+<h2>2. Prepare the target list</h2>
+
+<p>Use a CSV (<code>.csv</code>), FITS (<code>.fits</code>,
+<code>.fit</code>) or VOTable (<code>.vot</code>,
+<code>.xml</code>) file with columns <code>name,ra,dec</code>
+plus an optional <code>priority</code>. RA/Dec may be plain
+degrees or sexagesimal (RA in hours, Dec in degrees). The
+repository ships <code>examples/targets.csv</code>:</p>
+
+<pre><code>name,ra,dec,priority
+Tarantula Nebula,84.677,-69.101,10
+M42 Orion Nebula,83.822,-5.391,
+Omega Centauri,201.697,-47.477,
+Acrux,186.649,-63.099,
+M31 Andromeda Galaxy,10.685,41.269,</code></pre>
+
+<h2>3. Run the plan</h2>
+
+<p>The site is <code>"lat,lon,height_m"</code> — coordinates only,
+by design, never a name lookup. <code>--date</code> is
+<code>YYYY-MM-DD</code> (default: today), anchored in UTC: the
+plan covers the first astronomical night (sunset→sunrise with the
+Sun 18° down) that begins after 12:00 UTC on that date.</p>
+
+<pre><code>$ tonight plan examples/targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out plan.csv
+Night plan — 2026-12-15
+Site: lat -31.2733, lon -70.7033, height 2300 m
+Astronomical night: 2026-12-16 01:21 UTC -&gt; 2026-12-16 07:54 UTC  (local solar 20:39 -&gt; 03:11, UTC-4.71h from longitude)
+Moon illumination tonight: 40%
+
+Observe in this order:
+ 1. Tarantula Nebula — up 01:21-&gt;07:54 UTC (6.5 h), best airmass 1.27 at 04:40 UTC, Moon 90 deg away
+ 2. M42 Orion Nebula — up 01:21-&gt;07:54 UTC (6.5 h), best airmass 1.11 at 04:40 UTC, Moon 101 deg away
+ 3. Acrux — up 05:53-&gt;07:54 UTC (2.0 h), best airmass 1.45 at 07:54 UTC, Moon 111 deg away
+ 4. Omega Centauri — up 07:18-&gt;07:54 UTC (0.6 h), best airmass 1.70 at 07:54 UTC, Moon 118 deg away
+
+Unobservable tonight:
+ - M31 Andromeda Galaxy — never rises above airmass 2 at this site (highest it ever gets: 17 degrees)
+
+Full plan written to plan.csv</code></pre>
+
+<p>(The Tarantula Nebula leads because the example CSV gives it
+priority 10.) The CSV has one row per target with the window in
+UTC and local solar time, window length, minimum airmass, best
+time, Moon separation and the unobservable reasons.
+<code>--out</code> is optional; a summary is always printed to
+the terminal.</p>
+
+<p>Ranking: if the target list has a <code>priority</code>
+column, higher priority is scheduled first. Within that (or with
+no priority column), longer observable windows come first, then
+lower minimum airmass.</p>
+
+<h2>Honest limits</h2>
+
+<p>Accuracy is planning-grade: airmass uses the plane-parallel
+approximation on a 5-minute grid, good to a few minutes. Every
+time is UTC plus a local <em>solar</em> time derived from
+longitude — tonight has no time-zone database, so use the UTC
+column for anything that must be exact. Windows assume an ideal
+flat horizon. The full limits list is on the
+<a href="index.html">index page</a> and in the
+<a href="https://github.com/RakTikoo/tonight">repository</a>; the
+numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/tonight">tonight by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

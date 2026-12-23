@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which targets are up tonight, when, and in what order should I observe them? — tonight by RakTikoo</title>
+<meta name="description" content="Give tonight a CSV, FITS or VOTable target list, an observing site and a date — get back a ranked observing plan for that night: when each target is up, how good it gets, and in what order to observe.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "tonight by RakTikoo",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": "https://github.com/RakTikoo/tonight"
+}
+</script>
+</head>
+<body>
+
+<h1>Which targets are up tonight, when, and in what order should I observe them?</h1>
+
+<p><strong>Give
+<a href="https://github.com/RakTikoo/tonight">tonight</a> a CSV,
+FITS or VOTable target list, an observing site and a date — get
+back a ranked observing plan for that night: when each target is
+up, how good it gets, and in what order to observe.</strong></p>
+
+<p>For each target the plan works out, over that night: the
+observable window where airmass &lt; 2 (start/end), the minimum
+airmass and when it happens, and the Moon separation at that best
+moment, plus the night's Moon illumination. Targets that never
+get above airmass 2 that night are listed separately with a plain
+reason. Dates with no astronomical night at all (high-latitude
+summer) are reported cleanly, not crashed on.</p>
+
+<h2>What it computes</h2>
+
+<table>
+  <tr><th>Per target</th><th>Meaning</th></tr>
+  <tr><td>Observable window</td><td>Where airmass &lt; 2 that night, start and end.</td></tr>
+  <tr><td>Minimum airmass</td><td>How good the target gets, and when it happens.</td></tr>
+  <tr><td>Moon separation</td><td>At that best moment, plus the night's Moon illumination.</td></tr>
+  <tr><td>Ranking</td><td>If the list has a <code>priority</code> column, higher priority is scheduled first; within that, longer observable windows first, then lower minimum airmass.</td></tr>
+</table>
+
+<h2>Install</h2>
+
+<pre><code>pip install tonight</code></pre>
+
+<p>Needs Python 3.10+; installs astropy and astroplan. Everything
+runs offline — the site is given as coordinates (never a name
+lookup), and Earth-rotation data comes from astropy's bundled
+IERS-B table (auto-download is switched off). Other routes — from
+source, a release wheel, pipx, uv, Homebrew, Scoop — are in the
+<a href="https://github.com/RakTikoo/tonight">repository</a>.</p>
+
+<h2>Guides</h2>
+
+<ul>
+  <li><a href="plan-tonights-observing-from-a-target-list.html">How to plan tonight's observing from a target list</a> — the full demo run on the shipped example file for a site near Cerro Tololo on 2026-12-15, with the real output.</li>
+  <li><a href="numbers.html">Measured results</a> — the numbers the repository README actually states, and what it does not.</li>
+</ul>
+
+<h2>About the times — please read</h2>
+
+<p>Every time is printed in <strong>UTC</strong>, plus a
+<strong>local solar time</strong> derived from the site's
+longitude (15° of longitude = 1 hour). tonight does <em>not</em>
+know your site's civil time zone — it has no time-zone database
+and never looks one up — so the "local" column is mean solar time,
+which can differ from clock time at the site by an hour or more.
+Use the UTC column for anything that must be exact, and treat the
+local column as a rough guide.</p>
+
+<h2>What this is not</h2>
+
+<p>Stated plainly, tonight does <strong>not</strong>:</p>
+
+<ul>
+  <li><strong>Give more than planning-grade accuracy.</strong> Airmass uses the plane-parallel approximation on a 5-minute grid; window edges are interpolated. Good to a few minutes — not a substitute for your mount's software at the telescope.</li>
+  <li><strong>Use IERS-A or the JPL ephemeris.</strong> It runs fully offline on astropy's bundled IERS-B predictions, and Moon positions come from astropy's built-in ephemeris (arcminute-level).</li>
+  <li><strong>Know your horizon or weather.</strong> Windows assume a flat horizon at altitude 0° and no weather, no twilight observing, and no telescope limits.</li>
+  <li><strong>Plan trips or equipment.</strong> One night, one site, target list only. No multi-night trips, no site-name lookup, no equipment or exposure planning.</li>
+  <li><strong>Plan a polar continuous night.</strong> Where the Sun stays more than 18° below the horizon all day, the date is reported as a continuous night with all targets unobservable, not planned as a 24-hour night. Dates are supported for years 1900–2100.</li>
+</ul>
+
+<p>The full limits list is in the
+<a href="https://github.com/RakTikoo/tonight">repository README</a>.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/tonight">tonight by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
