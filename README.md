@@ -59,7 +59,8 @@ $ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --o
 - Use a CSV (`.csv`), FITS (`.fits`, `.fit`) or VOTable (`.vot`, `.xml`) file
   with columns `name,ra,dec` plus an optional `priority`.
   RA/Dec may be plain degrees (`83.822`, `-5.391`) or sexagesimal
-  (`05:35:17.3`, `-05:23:28` — RA in hours, Dec in degrees).
+  (`05:35:17.3`, `-05:23:28` — RA in hours, Dec in degrees). Plain-degree
+  RA outside 0–360 or Dec outside -90–90 is refused with a clean error.
 - `--site` — `"lat,lon,height_m"`: latitude and longitude in degrees
   (south/west negative), height in metres. Coordinates only, by design.
 - `--date` — the night date, `YYYY-MM-DD` (default: today). The date is

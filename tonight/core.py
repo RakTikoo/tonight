@@ -118,13 +118,17 @@ def _parse_ra(text: str, where: str) -> float:
     text = text.strip()
     try:
         value = float(text)
+        plain_degrees = True
     except ValueError:
         value = _parse_angle(
             text, u.hourangle, where, "RA",
             "degrees, e.g. 83.822, or sexagesimal hours, e.g. 05:35:17",
         )
+        plain_degrees = False
     if not math.isfinite(value):
         raise TonightError(f"{where}: RA {text!r} is not a finite number")
+    if plain_degrees and not 0.0 <= value <= 360.0:
+        raise TonightError(f"{where}: RA {value} is outside 0..360")
     return value
 
 
