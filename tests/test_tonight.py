@@ -191,6 +191,57 @@ class TestCoordinateFormats(unittest.TestCase):
                 self.assertAlmostEqual(rd.min_airmass, rs.min_airmass, places=6)
 
 
+class TestPlainDegreeRanges(unittest.TestCase):
+    """Plain-degree RA/Dec outside their ranges fail loudly (issue #4)."""
+
+    def test_ra_outside_0_360_is_a_clean_error(self):
+        for ra in ("361", "360.0001", "-10"):
+            with self.subTest(ra=ra):
+                with self.assertRaisesRegex(TonightError, r"RA .*outside 0\.\.360"):
+                    plan_for(f"name,ra,dec\nA,{ra},20.0\n")
+
+    def test_ra_boundaries_are_accepted(self):
+        for ra in ("0", "360"):
+            with self.subTest(ra=ra):
+                path = write_csv(f"name,ra,dec\nEdge,{ra},-31.0\n")
+                try:
+                    targets, _ = parse_targets(path)
+                finally:
+                    os.unlink(path)
+                self.assertAlmostEqual(
+                    targets[0].coord.ra.deg % 360.0, float(ra) % 360.0
+                )
+
+    def test_dec_outside_90_is_a_clean_error(self):
+        for dec in ("91", "-91"):
+            with self.subTest(dec=dec):
+                with self.assertRaisesRegex(TonightError, r"Dec .*outside -90\.\.90"):
+                    plan_for(f"name,ra,dec\nA,82.5,{dec}\n")
+
+    def test_dec_boundaries_are_accepted(self):
+        for dec in ("90", "-90"):
+            with self.subTest(dec=dec):
+                path = write_csv(f"name,ra,dec\nEdge,82.5,{dec}\n")
+                try:
+                    targets, _ = parse_targets(path)
+                finally:
+                    os.unlink(path)
+                self.assertEqual(targets[0].coord.dec.deg, float(dec))
+
+    def test_cli_names_the_target_and_its_ra(self):
+        path = write_csv("name,ra,dec\nBadTarget,361.0,20.0\n")
+        try:
+            code, out, err = run_cli(
+                ["plan", path, "--site", SITE, "--date", DATE]
+            )
+        finally:
+            os.unlink(path)
+        self.assertEqual(code, 2)
+        self.assertIn("BadTarget", err)
+        self.assertIn("RA 361.0 is outside 0..360", err)
+        self.assertNotIn("Traceback", err)
+
+
 class TestUserErrors(unittest.TestCase):
     def test_empty_csv_is_a_clean_error(self):
         path = write_csv("name,ra,dec\n")
