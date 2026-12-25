@@ -7,6 +7,7 @@ import sys
 from datetime import datetime, timezone
 
 from .core import (
+    AIRMASS_LIMIT,
     TonightError,
     format_summary,
     parse_site,
@@ -41,6 +42,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="write the full plan CSV here (default: summary only)",
     )
+    plan.add_argument(
+        "--max-airmass",
+        type=float,
+        default=AIRMASS_LIMIT,
+        metavar="VALUE",
+        help="faintest airmass a target may reach and still count as "
+        "observable (default: %(default)s)",
+    )
     return p
 
 
@@ -68,9 +77,20 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(_normalise_argv(list(argv)))
     try:
         site = parse_site(args.site)
+        if args.max_airmass <= 1.0:
+            raise TonightError(
+                f"bad --max-airmass {args.max_airmass:g} — must be greater "
+                "than 1.0 (airmass 1 is the zenith)"
+            )
         date_str = args.date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         targets, has_priority = parse_targets(args.targets)
-        plan = plan_night(site, targets, date_str, has_priority=has_priority)
+        plan = plan_night(
+            site,
+            targets,
+            date_str,
+            has_priority=has_priority,
+            max_airmass=args.max_airmass,
+        )
         if args.out:
             write_plan_csv(plan, args.out)
         print(format_summary(plan))
