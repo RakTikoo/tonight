@@ -43,12 +43,14 @@ def write_csv(text):
     return fh.name
 
 
-def plan_for(csv_text, site=SITE, date=DATE):
+def plan_for(csv_text, site=SITE, date=DATE, **kwargs):
     path = write_csv(csv_text)
     try:
         site_obj = parse_site(site)
         targets, has_priority = parse_targets(path)
-        return plan_night(site_obj, targets, date, has_priority=has_priority)
+        return plan_night(
+            site_obj, targets, date, has_priority=has_priority, **kwargs
+        )
     finally:
         os.unlink(path)
 
@@ -156,6 +158,77 @@ class TestUnobservable(unittest.TestCase):
         r = plan.results[0]
         self.assertFalse(r.observable)
         self.assertTrue(r.reason)
+
+
+class TestMaxAirmass(unittest.TestCase):
+    """A configurable airmass limit replaces the fixed one (issue #1)."""
+
+    MARGINAL = "name,ra,dec\nOmega Centauri,201.697,-47.477\n"
+
+    def test_a_lower_limit_hides_a_marginal_target(self):
+        # Omega Centauri only reaches airmass 1.70 tonight, so it is
+        # observable under the default limit but not under 1.5.
+        self.assertTrue(plan_for(self.MARGINAL).results[0].observable)
+        r = plan_for(self.MARGINAL, max_airmass=1.5).results[0]
+        self.assertFalse(r.observable)
+        self.assertIn("airmass 1.5", r.reason)
+
+    def test_a_higher_limit_admits_a_target_below_the_horizon_rule(self):
+        # From this site a target at dec +33.7 tops out near 25 degrees
+        # up (airmass 2.4) while it transits in the middle of the night,
+        # so it counts only once the limit is relaxed above 2.4.
+        target = "name,ra,dec\nLow Target,82.5,33.7\n"
+        self.assertFalse(plan_for(target).results[0].observable)
+        r = plan_for(target, max_airmass=3.0).results[0]
+        self.assertTrue(r.observable, r.reason)
+        self.assertGreater(r.min_airmass, 2.0)
+
+    def test_explicit_default_matches_the_historical_plan(self):
+        example = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        text = example.read_text(encoding="utf-8")
+        historical = plan_for(text)
+        explicit = plan_for(text, max_airmass=2.0)
+        self.assertEqual(format_summary(historical), format_summary(explicit))
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old.csv", Path(tmp) / "new.csv"
+            write_plan_csv(historical, str(old))
+            write_plan_csv(explicit, str(new))
+            self.assertEqual(old.read_bytes(), new.read_bytes())
+
+    def test_cli_reports_the_limit_in_use(self):
+        path = write_csv(self.MARGINAL)
+        try:
+            code, out, _ = run_cli([
+                "plan", path, "--site", SITE, "--date", DATE,
+                "--max-airmass", "1.5",
+            ])
+        finally:
+            os.unlink(path)
+        self.assertEqual(code, 0)
+        self.assertIn("airmass 1.5", out)
+        self.assertIn("Unobservable tonight", out)
+
+    def test_cli_rejects_a_limit_at_or_below_one(self):
+        path = write_csv(self.MARGINAL)
+        try:
+            for value in ("1.0", "0.5", "-3"):
+                with self.subTest(value=value):
+                    code, _, err = run_cli([
+                        "plan", path, "--site", SITE, "--date", DATE,
+                        "--max-airmass", value,
+                    ])
+                    self.assertEqual(code, 2)
+                    self.assertIn("must be greater than 1.0", err)
+        finally:
+            os.unlink(path)
+
+    def test_cli_rejects_a_non_numeric_limit(self):
+        with self.assertRaises(SystemExit) as ctx:
+            run_cli([
+                "plan", "targets.csv", "--site", SITE, "--date", DATE,
+                "--max-airmass", "bright",
+            ])
+        self.assertEqual(ctx.exception.code, 2)
 
 
 class TestMoonSeparation(unittest.TestCase):

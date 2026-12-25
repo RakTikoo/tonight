@@ -69,18 +69,22 @@ $ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --o
   on that date.
 - `--out` — where to write the full plan CSV (optional; a summary is
   always printed to the terminal).
+- `--max-airmass` — the faintest airmass a target may reach and still
+  count as observable (default `2.0`, i.e. 30° altitude). A good site
+  may accept `2.5`; a photometry run may want `1.5`. Values at or below
+  `1.0` (the zenith) and non-numbers are refused with a clean error.
 
 For each target the plan works out, over that night:
 
-- the **observable window** where airmass < 2 (start/end),
+- the **observable window** where airmass is under the limit (start/end),
 - the **minimum airmass** and when it happens,
 - the **Moon separation** at that best moment, and the night's Moon
   illumination.
 
-Targets that never get above airmass 2 that night are listed separately
-with a plain reason ("never rises above airmass 2 at this site",
-"up in daylight only", …). Dates with no astronomical night at all
-(high-latitude summer) are reported cleanly, not crashed on.
+Targets that never get above the airmass limit that night are listed
+separately with a plain reason ("never rises above airmass 2 at this
+site", "up in daylight only", …). Dates with no astronomical night at
+all (high-latitude summer) are reported cleanly, not crashed on.
 
 **Ranking:** if the target list has a `priority` column, higher priority is
 scheduled first. Within that (or with no priority column), longer
@@ -142,9 +146,9 @@ that must be exact, and treat the local column as a rough guide.
   site has mountains to the west, your real window is shorter.
 - **One night, one site, target list only.** No multi-night trips, no
   site-name lookup, no equipment or exposure planning.
-- **Ranking uses the longest window.** If a target is above airmass
-  2 in two separate stretches of the same night — it dips below
-  altitude 30° and rises again — every stretch is reported: the
+- **Ranking uses the longest window.** If a target is above the
+  airmass limit in two separate stretches of the same night — it dips
+  below the altitude that limit maps to and rises again — every stretch is reported: the
   summary lists each one, and the CSV adds `window_count` and
   `total_window_hours` columns. But the ranking still uses the
   longest single stretch, so a broken-up night does not outrank a

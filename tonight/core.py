@@ -38,6 +38,15 @@ from astroplan import AstroplanWarning, Observer, moon_illumination
 # Airmass 2 == altitude 30 degrees (plane-parallel approximation).
 AIRMASS_LIMIT = 2.0
 ALT_LIMIT_DEG = 30.0
+
+
+def altitude_limit_deg(max_airmass: float) -> float:
+    """Altitude, in degrees, at which the airmass reaches `max_airmass`.
+
+    The plane-parallel approximation gives airmass 1 / sin(altitude), so
+    airmass 2 sits at 30 degrees and airmass 1.5 at about 41.8 degrees.
+    """
+    return math.degrees(math.asin(1.0 / max_airmass))
 GRID_STEP_DAYS = 5.0 / 1440.0  # 5-minute sampling across the night
 
 
@@ -313,31 +322,34 @@ def _cross_time(t_a: Time, t_b: Time, alt_a: float, alt_b: float,
 
 
 def _plan_target(observer: Observer, site: Site, target: Target,
-                 times: Time) -> TargetResult:
+                 times: Time, max_airmass: float = AIRMASS_LIMIT) -> TargetResult:
     altaz = observer.altaz(times, target.coord)
     alt = np.asarray(altaz.alt.deg, dtype=float)
     am = np.asarray(altaz.secz.value, dtype=float)
-    ok = np.isfinite(am) & (am > 0.0) & (am < AIRMASS_LIMIT)
+    alt_limit = altitude_limit_deg(max_airmass)
+    ok = np.isfinite(am) & (am > 0.0) & (am < max_airmass)
     runs = _all_runs(ok)
     if not runs:
         dec = float(target.coord.dec.degree)
         highest_ever = 90.0 - abs(site.lat - dec)
-        if highest_ever <= ALT_LIMIT_DEG:
+        if highest_ever <= alt_limit:
             reason = (
-                "never rises above airmass 2 at this site "
+                f"never rises above airmass {max_airmass:g} at this site "
                 f"(highest it ever gets: {highest_ever:.0f} degrees)"
             )
         else:
             reason = (
-                "never above airmass 2 during darkness tonight "
+                f"never above airmass {max_airmass:g} during darkness tonight "
                 f"(highest during the night: {alt.max():.0f} degrees — "
                 "it is up in daylight)"
             )
         return TargetResult(name=target.name, priority=target.priority,
                             observable=False, reason=reason)
     def _bounds(s: int, e: int) -> tuple[Time, Time]:
-        start = times[s] if s == 0 else _cross_time(times[s - 1], times[s], alt[s - 1], alt[s])
-        end = times[e] if e == len(times) - 1 else _cross_time(times[e], times[e + 1], alt[e], alt[e + 1])
+        start = times[s] if s == 0 else _cross_time(
+            times[s - 1], times[s], alt[s - 1], alt[s], alt_limit)
+        end = times[e] if e == len(times) - 1 else _cross_time(
+            times[e], times[e + 1], alt[e], alt[e + 1], alt_limit)
         return start, end
 
     windows = [_bounds(s, e) for s, e in runs]
@@ -365,12 +377,17 @@ def _plan_target(observer: Observer, site: Site, target: Target,
 
 
 def plan_night(site: Site, targets: list[Target], date_str: str,
-               has_priority: bool = False) -> NightPlan:
+               has_priority: bool = False,
+               max_airmass: float = AIRMASS_LIMIT) -> NightPlan:
     """Build the plan for the astronomical night beginning on `date_str`.
 
     The date is anchored in UTC: the plan covers the first astronomical
     night (sunset to sunrise, Sun 18 degrees down) that begins after
     12:00 UTC on that date.
+
+    `max_airmass` is the faintest airmass a target may reach and still
+    count as observable; the default of 2.0 reproduces the historical
+    behaviour.
     """
     if not isinstance(date_str, str) or not re.fullmatch(
         r"\d{4}-\d{2}-\d{2}", date_str
@@ -441,7 +458,7 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
     mid = dusk + (dawn - dusk) / 2.0
     illum = float(moon_illumination(mid))
 
-    results = [_plan_target(observer, site, t, times) for t in targets]
+    results = [_plan_target(observer, site, t, times, max_airmass) for t in targets]
     observable = [r for r in results if r.observable]
     unobservable = [r for r in results if not r.observable]
     if has_priority:

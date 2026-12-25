@@ -40,6 +40,9 @@ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out
   covers the first astronomical night (Sun 18° down) beginning after
   12:00 UTC that day.
 - `--out` is optional; a summary is always printed.
+- `--max-airmass VALUE` is the faintest airmass a target may reach and
+  still count as observable (default 2.0, i.e. 30° altitude). Values at
+  or below 1.0 are refused with a clean error.
 
 ## Reading the results
 
@@ -47,7 +50,8 @@ Exit code `0` means a plan was built. The printed summary gives the
 night's span, the Moon illumination, then "Observe in this order" — each
 target with its window in UTC, its length, best airmass and time, and
 Moon separation — then an "Unobservable tonight" list with a reason per
-target (for example "never rises above airmass 2 at this site"). A
+target (for example "never rises above airmass 2 at this site", naming
+the limit in use). A
 target being unobservable is a result, not an error. Ranking is by
 `priority` first (higher first), then longer observable window, then
 lower minimum airmass; if a target has two separate windows in one
