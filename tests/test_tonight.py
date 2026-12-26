@@ -6,12 +6,14 @@ object near RA 5.5h (82.5 deg) and Dec -31 transits close to the
 zenith around local midnight — a reliable "high in the sky" target.
 """
 
+import csv
 import io
 import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from astropy import units as u
 from astropy.coordinates import SkyCoord, get_body
@@ -20,6 +22,7 @@ from astropy.time import Time
 
 from tonight.cli import main
 from tonight.core import (
+    TargetResult,
     TonightError,
     _all_runs,
     format_summary,
@@ -133,6 +136,37 @@ class TestObservableRanking(unittest.TestCase):
         )
         names = [r.name for r in plan.results if r.observable]
         self.assertEqual(names[0], "Zenith Target")
+
+    def test_rank_by_total_counts_every_window(self):
+        start = Time("2026-12-15T00:00:00")
+        solid = [(start, start + 3 * u.hour)]
+        split = [(start, start + 2 * u.hour),
+                 (start + 4 * u.hour, start + 6 * u.hour)]
+        a = TargetResult("A", 2, True, window_hours=3, total_window_hours=3,
+                         windows=solid, min_airmass=1.2)
+        b = TargetResult("B", 1, True, window_hours=2, total_window_hours=4,
+                         windows=split, min_airmass=1.1)
+        targets = "name,ra,dec\nA,82,-31\nB,83,-32\n"
+        cases = [({}, [a, b]), ({"rank_by": "longest"}, [a, b]),
+                 ({"rank_by": "total"}, [b, a])]
+        for options, expected in cases:
+            with patch("tonight.core._plan_target", side_effect=[a, b]):
+                plan = plan_for(targets, **options)
+            self.assertEqual(plan.results, expected)
+
+        with patch("tonight.core._plan_target", side_effect=[a, b]):
+            plan = plan_for("name,ra,dec,priority\nA,82,-31,2\nB,83,-32,1\n",
+                            rank_by="total")
+        self.assertEqual(plan.results, [a, b])
+
+    def test_bad_rank_by_is_a_single_error(self):
+        path = write_csv("name,ra,dec\nA,82,-31\n")
+        self.addCleanup(os.unlink, path)
+        code, out, err = run_cli(["plan", path, "--site", SITE, "--rank-by", "bogus"])
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(len(err.splitlines()), 1)
+        self.assertIn("--rank-by", err)
+        self.assertIn("bogus", err)
 
     def test_priority_column_wins_over_window(self):
         plan = plan_for(
@@ -552,6 +586,26 @@ class TestTwoWindows(unittest.TestCase):
     NORTH_SITE = "40.0,0.0,0"
     NORTH_DATE = "2026-01-15"
     CSV = "name,ra,dec\nDipping Target,285.0,75.0\n"
+
+    def test_cli_total_changes_order_without_changing_windows(self):
+        # One 3.4-hour stretch versus 4.2 hours split across two windows.
+        path = write_csv(self.CSV + "Solid,115,-15\n")
+        self.addCleanup(os.unlink, path)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "plan.csv"
+            args = ["plan", path, "--site", self.NORTH_SITE, "--date",
+                    self.NORTH_DATE, "--out", str(output)]
+            plans = []
+            for mode in ("longest", "total"):
+                code, _, err = run_cli(args + ["--rank-by", mode])
+                self.assertEqual(code, 0, err)
+                with output.open(encoding="utf-8") as fh:
+                    rows = list(csv.DictReader(fh))
+                for row in rows:
+                    del row["rank"]
+                plans.append(rows)
+            self.assertEqual([row["name"] for row in plans[0]], ["Solid", "Dipping Target"])
+            self.assertEqual(plans[1], plans[0][::-1])
 
     def test_two_windows_are_all_reported(self):
         plan = plan_for(self.CSV, site=self.NORTH_SITE, date=self.NORTH_DATE)

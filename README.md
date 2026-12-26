@@ -69,6 +69,8 @@ $ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --o
   on that date.
 - `--out` — where to write the full plan CSV (optional; a summary is
   always printed to the terminal).
+- `--rank-by longest` (default) ranks targets by their longest uninterrupted
+  window. Use `--rank-by total` to add up all windows for each target.
 - `--max-airmass` — the faintest airmass a target may reach and still
   count as observable (default `2.0`, i.e. 30° altitude). A good site
   may accept `2.5`; a photometry run may want `1.5`. Values at or below
@@ -94,8 +96,8 @@ site", "up in daylight only", …). Dates with no astronomical night at
 all (high-latitude summer) are reported cleanly, not crashed on.
 
 **Ranking:** if the target list has a `priority` column, higher priority is
-scheduled first. Within that (or with no priority column), longer
-observable windows come first, then lower minimum airmass.
+scheduled first. Within that (or with no priority column), more time by the
+chosen measure comes first, then lower minimum airmass.
 
 ## Demo
 
@@ -155,13 +157,12 @@ that must be exact, and treat the local column as a rough guide.
   limits.
 - **One night, one site, target list only.** No multi-night trips, no
   site-name lookup, no equipment or exposure planning.
-- **Ranking uses the longest window.** If a target is above the
+- **Ranking uses the longest window by default.** If a target is above the
   airmass limit in two separate stretches of the same night — it dips
   below the altitude that limit maps to and rises again — every stretch is reported: the
   summary lists each one, and the CSV adds `window_count` and
-  `total_window_hours` columns. But the ranking still uses the
-  longest single stretch, so a broken-up night does not outrank a
-  solid window of the same length.
+  `total_window_hours` columns. With `--rank-by total`, two 2-hour windows
+  outrank one 3-hour window at equal priority. The listed windows stay the same.
 - **Polar continuous night is reported, not planned.** Where the Sun
   stays more than 18° below the horizon all day (polar winter) there
   is no single dusk-to-dawn night; the date is reported as a
