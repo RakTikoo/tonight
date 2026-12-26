@@ -43,6 +43,9 @@ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out
 - `--max-airmass VALUE` is the faintest airmass a target may reach and
   still count as observable (default 2.0, i.e. 30° altitude). Values at
   or below 1.0 are refused with a clean error.
+- `--horizon-deg DEGREES` is the altitude of an obstructed horizon
+  (default 0); targets must clear it as well as the airmass limit.
+  Values outside 0–90 are refused with a clean error.
 
 ## Reading the results
 
@@ -77,8 +80,9 @@ printed as one clean line and no plan was produced.
   bundled IERS-B predictions are used (difference well under a second).
 - Moon positions come from Astropy's built-in ephemeris
   (arcminute-level), not the JPL tables.
-- Ideal horizon: windows assume a flat horizon at altitude 0°, no
-  weather, no twilight observing, no telescope limits.
+- Horizon is one altitude all the way round (`--horizon-deg`, default
+  0°), not per-azimuth; no weather, no twilight observing, no
+  telescope limits.
 - One night, one site, target list only — no multi-night trips, no
   site-name lookup, no equipment or exposure planning.
 - Polar continuous night is reported, not planned: where the Sun stays

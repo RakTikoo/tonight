@@ -43,6 +43,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the full plan CSV here (default: summary only)",
     )
     plan.add_argument(
+        "--horizon-deg",
+        type=float,
+        default=0.0,
+        metavar="DEGREES",
+        help="altitude of an obstructed horizon in degrees; targets must "
+        "clear it as well as the airmass limit (default: %(default)s)",
+    )
+    plan.add_argument(
         "--max-airmass",
         type=float,
         default=AIRMASS_LIMIT,
@@ -77,6 +85,11 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(_normalise_argv(list(argv)))
     try:
         site = parse_site(args.site)
+        if not 0.0 <= args.horizon_deg <= 90.0:
+            raise TonightError(
+                f"bad --horizon-deg {args.horizon_deg:g} — must be between "
+                "0 and 90 degrees"
+            )
         if args.max_airmass <= 1.0:
             raise TonightError(
                 f"bad --max-airmass {args.max_airmass:g} — must be greater "
@@ -90,6 +103,7 @@ def main(argv=None) -> int:
             date_str,
             has_priority=has_priority,
             max_airmass=args.max_airmass,
+            horizon_deg=args.horizon_deg,
         )
         if args.out:
             write_plan_csv(plan, args.out)

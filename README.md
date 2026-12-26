@@ -73,6 +73,13 @@ $ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --o
   count as observable (default `2.0`, i.e. 30° altitude). A good site
   may accept `2.5`; a photometry run may want `1.5`. Values at or below
   `1.0` (the zenith) and non-numbers are refused with a clean error.
+- `--horizon-deg` — the altitude, in degrees, of an obstructed horizon
+  (mountains, buildings; default `0`, a flat horizon). A target's window
+  is where it is above the airmass limit **and** above this altitude;
+  the summary states the horizon when it is not 0, and a target that
+  clears the airmass limit but never the horizon is listed as
+  unobservable with that reason. Values outside 0–90 are refused with a
+  clean error.
 
 For each target the plan works out, over that night:
 
@@ -141,9 +148,11 @@ that must be exact, and treat the local column as a rough guide.
   of time — invisible at planning precision.
 - **Built-in ephemeris.** Moon positions come from astropy's built-in
   ephemeris (arcminute-level), not the JPL tables.
-- **Ideal horizon.** Windows assume a flat horizon at altitude 0° and
-  no weather, no twilight observing, and no telescope limits. If your
-  site has mountains to the west, your real window is shorter.
+- **One horizon altitude.** `--horizon-deg` models an obstructed
+  horizon as a single altitude all the way round; a ridge that is high
+  in the west and low in the east is not modelled per-azimuth. Windows
+  also assume no weather, no twilight observing, and no telescope
+  limits.
 - **One night, one site, target list only.** No multi-night trips, no
   site-name lookup, no equipment or exposure planning.
 - **Ranking uses the longest window.** If a target is above the
