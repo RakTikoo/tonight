@@ -267,6 +267,7 @@ class NightPlan:
     moon_illumination: float | None  # 0..1, for the middle of the night
     results: list[TargetResult]  # observable (ranked) first, then unobservable
     has_priority: bool = False
+    horizon_deg: float = 0.0
     no_night: bool = False
     # True when there is no dusk/dawn pair because the Sun stays more
     # than 18 degrees below the horizon all day (polar continuous
@@ -322,17 +323,33 @@ def _cross_time(t_a: Time, t_b: Time, alt_a: float, alt_b: float,
 
 
 def _plan_target(observer: Observer, site: Site, target: Target,
-                 times: Time, max_airmass: float = AIRMASS_LIMIT) -> TargetResult:
+                 times: Time, max_airmass: float = AIRMASS_LIMIT,
+                 horizon_deg: float = 0.0) -> TargetResult:
     altaz = observer.altaz(times, target.coord)
     alt = np.asarray(altaz.alt.deg, dtype=float)
     am = np.asarray(altaz.secz.value, dtype=float)
     alt_limit = altitude_limit_deg(max_airmass)
-    ok = np.isfinite(am) & (am > 0.0) & (am < max_airmass)
+    # Observable means above the airmass limit AND above the (possibly
+    # obstructed) horizon; the window edges cross whichever is higher.
+    level = max(alt_limit, horizon_deg)
+    am_ok = np.isfinite(am) & (am > 0.0) & (am < max_airmass)
+    ok = am_ok & (alt > horizon_deg)
     runs = _all_runs(ok)
     if not runs:
         dec = float(target.coord.dec.degree)
         highest_ever = 90.0 - abs(site.lat - dec)
-        if highest_ever <= alt_limit:
+        if horizon_deg > 0 and am_ok.any():
+            reason = (
+                f"never rises above the {horizon_deg:g}° horizon at this site "
+                f"during darkness tonight (highest during the night: "
+                f"{alt.max():.0f} degrees)"
+            )
+        elif horizon_deg > alt_limit and highest_ever <= horizon_deg:
+            reason = (
+                f"never rises above the {horizon_deg:g}° horizon at this site "
+                f"(highest it ever gets: {highest_ever:.0f} degrees)"
+            )
+        elif highest_ever <= alt_limit:
             reason = (
                 f"never rises above airmass {max_airmass:g} at this site "
                 f"(highest it ever gets: {highest_ever:.0f} degrees)"
@@ -347,9 +364,9 @@ def _plan_target(observer: Observer, site: Site, target: Target,
                             observable=False, reason=reason)
     def _bounds(s: int, e: int) -> tuple[Time, Time]:
         start = times[s] if s == 0 else _cross_time(
-            times[s - 1], times[s], alt[s - 1], alt[s], alt_limit)
+            times[s - 1], times[s], alt[s - 1], alt[s], level)
         end = times[e] if e == len(times) - 1 else _cross_time(
-            times[e], times[e + 1], alt[e], alt[e + 1], alt_limit)
+            times[e], times[e + 1], alt[e], alt[e + 1], level)
         return start, end
 
     windows = [_bounds(s, e) for s, e in runs]
@@ -378,7 +395,8 @@ def _plan_target(observer: Observer, site: Site, target: Target,
 
 def plan_night(site: Site, targets: list[Target], date_str: str,
                has_priority: bool = False,
-               max_airmass: float = AIRMASS_LIMIT) -> NightPlan:
+               max_airmass: float = AIRMASS_LIMIT,
+               horizon_deg: float = 0.0) -> NightPlan:
     """Build the plan for the astronomical night beginning on `date_str`.
 
     The date is anchored in UTC: the plan covers the first astronomical
@@ -387,7 +405,9 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
 
     `max_airmass` is the faintest airmass a target may reach and still
     count as observable; the default of 2.0 reproduces the historical
-    behaviour.
+    behaviour.  `horizon_deg` is the altitude of an obstructed horizon
+    (mountains, buildings); a target must also clear it.  The default
+    of 0 is the ideal flat horizon.
     """
     if not isinstance(date_str, str) or not re.fullmatch(
         r"\d{4}-\d{2}-\d{2}", date_str
@@ -458,7 +478,10 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
     mid = dusk + (dawn - dusk) / 2.0
     illum = float(moon_illumination(mid))
 
-    results = [_plan_target(observer, site, t, times, max_airmass) for t in targets]
+    results = [
+        _plan_target(observer, site, t, times, max_airmass, horizon_deg)
+        for t in targets
+    ]
     observable = [r for r in results if r.observable]
     unobservable = [r for r in results if not r.observable]
     if has_priority:
@@ -467,7 +490,8 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
         observable.sort(key=lambda r: (-r.window_hours, r.min_airmass))
     return NightPlan(site=site, date_str=date_str, dusk=dusk, dawn=dawn,
                      moon_illumination=illum, results=observable + unobservable,
-                     has_priority=has_priority, no_night=False)
+                     has_priority=has_priority, horizon_deg=horizon_deg,
+                     no_night=False)
 
 
 # --------------------------------------------------------------------------
@@ -570,6 +594,11 @@ def format_summary(plan: NightPlan) -> str:
         f"{_fmt_local_hm(plan.dawn, site)}, {off_txt} from longitude)"
     )
     lines.append(f"Moon illumination tonight: {plan.moon_illumination * 100:.0f}%")
+    if plan.horizon_deg:
+        lines.append(
+            f"Horizon: targets must clear {plan.horizon_deg:g} degrees "
+            "of altitude (obstructed horizon)."
+        )
     observable = [r for r in plan.results if r.observable]
     unobservable = [r for r in plan.results if not r.observable]
     lines.append("")
