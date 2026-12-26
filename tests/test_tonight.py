@@ -231,6 +231,74 @@ class TestMaxAirmass(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 2)
 
 
+class TestHorizonDeg(unittest.TestCase):
+    """An obstructed horizon clips windows (issue #3)."""
+
+    def test_explicit_zero_matches_the_historical_plan(self):
+        example = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        text = example.read_text(encoding="utf-8")
+        historical = plan_for(text)
+        explicit = plan_for(text, horizon_deg=0.0)
+        self.assertEqual(format_summary(historical), format_summary(explicit))
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old.csv", Path(tmp) / "new.csv"
+            write_plan_csv(historical, str(old))
+            write_plan_csv(explicit, str(new))
+            self.assertEqual(old.read_bytes(), new.read_bytes())
+
+    def test_high_horizon_shrinks_or_hides_demo_targets(self):
+        example = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        text = example.read_text(encoding="utf-8")
+        base = {r.name: r for r in plan_for(text).results}
+        clipped = plan_for(text, horizon_deg=40.0)
+        changed = [
+            r for r in clipped.results
+            if base[r.name].observable
+            and (not r.observable or r.window_hours < base[r.name].window_hours)
+        ]
+        self.assertTrue(changed)
+        self.assertIn("Horizon:", format_summary(clipped))
+        self.assertIn("40 degrees", format_summary(clipped))
+
+    def test_target_clearing_airmass_but_not_horizon_says_so(self):
+        # Omega Centauri clears airmass 2 tonight but tops out well
+        # below 40 degrees at this site.
+        r = plan_for(
+            "name,ra,dec\nOmega Centauri,201.697,-47.477\n",
+            horizon_deg=40.0,
+        ).results[0]
+        self.assertFalse(r.observable)
+        self.assertIn("never rises above the 40° horizon", r.reason)
+
+    def test_cli_rejects_out_of_range_horizon(self):
+        path = write_csv("name,ra,dec\nM42,83.822,-5.391\n")
+        try:
+            for value in ("-1", "90.5", "nan"):
+                with self.subTest(value=value):
+                    code, _, err = run_cli([
+                        "plan", path, "--site", SITE, "--date", DATE,
+                        "--horizon-deg", value,
+                    ])
+                    self.assertEqual(code, 2)
+                    self.assertIn("between 0 and 90", err)
+                    self.assertEqual(len(err.strip().splitlines()), 1)
+        finally:
+            os.unlink(path)
+
+    def test_cli_accepts_horizon_and_states_it(self):
+        path = write_csv("name,ra,dec\nM42,83.822,-5.391\n")
+        try:
+            code, out, _ = run_cli([
+                "plan", path, "--site", SITE, "--date", DATE,
+                "--horizon-deg", "12",
+            ])
+        finally:
+            os.unlink(path)
+        self.assertEqual(code, 0)
+        self.assertIn("Horizon:", out)
+        self.assertIn("12 degrees", out)
+
+
 class TestMoonSeparation(unittest.TestCase):
     def test_target_at_moon_position_has_zero_separation(self):
         site = parse_site(SITE)
