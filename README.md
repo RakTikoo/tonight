@@ -75,6 +75,8 @@ $ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --o
   count as observable (default `2.0`, i.e. 30° altitude). A good site
   may accept `2.5`; a photometry run may want `1.5`. Values at or below
   `1.0` (the zenith) and non-numbers are refused with a clean error.
+- `--min-moon-sep-deg DEGREES` sets the minimum Moon separation at the
+  best time (0 to 180 inclusive, default 0). A target exactly at the limit passes.
 - `--horizon-deg` — the altitude, in degrees, of an obstructed horizon
   (mountains, buildings; default `0`, a flat horizon). A target's window
   is where it is above the airmass limit **and** above this altitude;
@@ -89,6 +91,11 @@ For each target the plan works out, over that night:
 - the **minimum airmass** and when it happens,
 - the **Moon separation** at that best moment, and the night's Moon
   illumination.
+
+Targets closer to the Moon than the minimum are listed as unobservable
+with their separation. This does not trim windows or change the ranking
+of the remaining targets. For a target with no observing window, the
+Moon check uses its highest altitude during darkness.
 
 Targets that never get above the airmass limit that night are listed
 separately with a plain reason ("never rises above airmass 2 at this

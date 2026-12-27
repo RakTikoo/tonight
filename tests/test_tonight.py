@@ -265,6 +265,28 @@ class TestMaxAirmass(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 2)
 
 
+class TestMoonSeparation(unittest.TestCase):
+    def test_demo_and_limits(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        args = ["plan", str(path), "--site", SITE, "--date", DATE]
+        self.assertEqual(run_cli(args), run_cli(args + ["--min-moon-sep-deg", "0"]))
+        code, out, err = run_cli(args + ["--min-moon-sep-deg", "180"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("Moon separation"), 5)
+        for value in ("-1", "181", "nan"):
+            with self.subTest(value=value):
+                code, _, err = run_cli(args + ["--min-moon-sep-deg", value])
+                self.assertEqual(code, 2)
+                self.assertEqual(len(err.strip().splitlines()), 1)
+                self.assertIn("between 0 and 180", err)
+
+    def test_equal_separation_is_allowed(self):
+        text = "name,ra,dec\nM42,83.822,-5.391\n"
+        limit = plan_for(text).results[0].moon_sep_deg
+        self.assertTrue(plan_for(text, min_moon_sep_deg=limit).results[0].observable)
+        self.assertFalse(plan_for(text, min_moon_sep_deg=limit + 0.1).results[0].observable)
+
+
 class TestHorizonDeg(unittest.TestCase):
     """An obstructed horizon clips windows (issue #3)."""
 

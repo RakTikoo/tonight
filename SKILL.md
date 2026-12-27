@@ -45,6 +45,8 @@ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out
 - `--max-airmass VALUE` is the faintest airmass a target may reach and
   still count as observable (default 2.0, i.e. 30° altitude). Values at
   or below 1.0 are refused with a clean error.
+- `--min-moon-sep-deg DEGREES` sets the minimum Moon separation at the
+  best time (0 to 180 inclusive, default 0). A target exactly at the limit passes.
 - `--horizon-deg DEGREES` is the altitude of an obstructed horizon
   (default 0); targets must clear it as well as the airmass limit.
   Values outside 0–90 are refused with a clean error.

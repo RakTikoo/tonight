@@ -43,6 +43,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the full plan CSV here (default: summary only)",
     )
     plan.add_argument(
+        "--min-moon-sep-deg",
+        type=float,
+        default=0.0,
+        metavar="DEGREES",
+        help="minimum Moon separation at the best time (0 to 180 degrees, default 0)",
+    )
+    plan.add_argument(
         "--horizon-deg",
         type=float,
         default=0.0,
@@ -110,6 +117,7 @@ def main(argv=None) -> int:
             has_priority=has_priority,
             max_airmass=args.max_airmass,
             horizon_deg=args.horizon_deg,
+            min_moon_sep_deg=args.min_moon_sep_deg,
             rank_by=args.rank_by,
         )
         if args.out:
