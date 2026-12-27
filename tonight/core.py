@@ -250,7 +250,7 @@ class TargetResult:
     window_hours: float = 0.0
     # Every separate stretch above the airmass limit, in time order.
     # window_start/window_end/window_hours above describe the longest
-    # stretch (the ranking uses it, as before); windows lists them all.
+    # stretch. Ranking can use that stretch or the total across all windows.
     windows: list[tuple[Time, Time]] = field(default_factory=list)
     total_window_hours: float = 0.0
     min_airmass: float | None = None
@@ -396,7 +396,8 @@ def _plan_target(observer: Observer, site: Site, target: Target,
 def plan_night(site: Site, targets: list[Target], date_str: str,
                has_priority: bool = False,
                max_airmass: float = AIRMASS_LIMIT,
-               horizon_deg: float = 0.0) -> NightPlan:
+               horizon_deg: float = 0.0,
+               rank_by: str = "longest") -> NightPlan:
     """Build the plan for the astronomical night beginning on `date_str`.
 
     The date is anchored in UTC: the plan covers the first astronomical
@@ -407,8 +408,11 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
     count as observable; the default of 2.0 reproduces the historical
     behaviour.  `horizon_deg` is the altitude of an obstructed horizon
     (mountains, buildings); a target must also clear it.  The default
-    of 0 is the ideal flat horizon.
+    of 0 is the ideal flat horizon.  After priority, `rank_by` selects
+    the longest window or total observable time across all windows.
     """
+    if rank_by not in ("longest", "total"):
+        raise TonightError(f"bad --rank-by {rank_by!r} — expected longest or total")
     if not isinstance(date_str, str) or not re.fullmatch(
         r"\d{4}-\d{2}-\d{2}", date_str
     ):
@@ -484,10 +488,12 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
     ]
     observable = [r for r in results if r.observable]
     unobservable = [r for r in results if not r.observable]
-    if has_priority:
-        observable.sort(key=lambda r: (-r.priority, -r.window_hours, r.min_airmass))
-    else:
-        observable.sort(key=lambda r: (-r.window_hours, r.min_airmass))
+
+    def ranking(r: TargetResult):
+        hours = r.total_window_hours if rank_by == "total" else r.window_hours
+        return (-r.priority if has_priority else 0, -hours, r.min_airmass)
+
+    observable.sort(key=ranking)
     return NightPlan(site=site, date_str=date_str, dusk=dusk, dawn=dawn,
                      moon_illumination=illum, results=observable + unobservable,
                      has_priority=has_priority, horizon_deg=horizon_deg,

@@ -40,6 +40,8 @@ tonight plan targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out
   covers the first astronomical night (Sun 18° down) beginning after
   12:00 UTC that day.
 - `--out` is optional; a summary is always printed.
+- `--rank-by longest` (default) ranks by the longest single window.
+  Use `--rank-by total` to rank by the sum of all windows.
 - `--max-airmass VALUE` is the faintest airmass a target may reach and
   still count as observable (default 2.0, i.e. 30° altitude). Values at
   or below 1.0 are refused with a clean error.
@@ -56,10 +58,8 @@ Moon separation — then an "Unobservable tonight" list with a reason per
 target (for example "never rises above airmass 2 at this site", naming
 the limit in use). A
 target being unobservable is a result, not an error. Ranking is by
-`priority` first (higher first), then longer observable window, then
-lower minimum airmass; if a target has two separate windows in one
-night, every window is reported, but the ranking uses the longest
-single one. The `--out` CSV carries the same facts per target,
+`priority` first (higher first), then more time by the chosen measure, then
+lower minimum airmass. Both ranking modes report every window. The `--out` CSV carries the same facts per target,
 including `window_count` and `total_window_hours`.
 
 All times are UTC, plus a local **solar** time derived from longitude.

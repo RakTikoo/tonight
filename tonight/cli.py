@@ -58,6 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="faintest airmass a target may reach and still count as "
         "observable (default: %(default)s)",
     )
+    plan.add_argument(
+        "--rank-by",
+        default="longest",
+        metavar="{longest,total}",
+        help="rank by the longest window (default) or total observable time",
+    )
     return p
 
 
@@ -104,6 +110,7 @@ def main(argv=None) -> int:
             has_priority=has_priority,
             max_airmass=args.max_airmass,
             horizon_deg=args.horizon_deg,
+            rank_by=args.rank_by,
         )
         if args.out:
             write_plan_csv(plan, args.out)
