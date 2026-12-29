@@ -265,7 +265,7 @@ class TestMaxAirmass(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 2)
 
 
-class TestMoonSeparation(unittest.TestCase):
+class TestMinMoonSepDeg(unittest.TestCase):
     def test_demo_and_limits(self):
         path = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
         args = ["plan", str(path), "--site", SITE, "--date", DATE]
