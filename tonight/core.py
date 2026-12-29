@@ -324,7 +324,8 @@ def _cross_time(t_a: Time, t_b: Time, alt_a: float, alt_b: float,
 
 def _plan_target(observer: Observer, site: Site, target: Target,
                  times: Time, max_airmass: float = AIRMASS_LIMIT,
-                 horizon_deg: float = 0.0) -> TargetResult:
+                 horizon_deg: float = 0.0,
+                 min_moon_sep_deg: float = 0.0) -> TargetResult:
     altaz = observer.altaz(times, target.coord)
     alt = np.asarray(altaz.alt.deg, dtype=float)
     am = np.asarray(altaz.secz.value, dtype=float)
@@ -335,6 +336,19 @@ def _plan_target(observer: Observer, site: Site, target: Target,
     am_ok = np.isfinite(am) & (am > 0.0) & (am < max_airmass)
     ok = am_ok & (alt > horizon_deg)
     runs = _all_runs(ok)
+    # Use the lowest airmass across all windows. Without a window, the
+    # highest altitude during darkness gives a time for the Moon check.
+    k = int(np.argmin(np.where(ok, am, np.inf))) if runs else int(np.argmax(alt))
+    best_time = times[k]
+    separation = None
+    if runs or min_moon_sep_deg:
+        separation = moon_separation_deg(target.coord, best_time, site.location)
+        if separation < min_moon_sep_deg:
+            return TargetResult(
+                name=target.name, priority=target.priority, observable=False,
+                reason=(f"Moon separation {separation:.2f} degrees is below "
+                        f"the minimum of {min_moon_sep_deg:g} degrees"),
+            )
     if not runs:
         dec = float(target.coord.dec.degree)
         highest_ever = 90.0 - abs(site.lat - dec)
@@ -372,10 +386,6 @@ def _plan_target(observer: Observer, site: Site, target: Target,
     windows = [_bounds(s, e) for s, e in runs]
     s, e = max(runs, key=lambda r: r[1] - r[0])
     start, end = _bounds(s, e)
-    # Best time is the lowest airmass anywhere the target is observable
-    # tonight — across all windows, not just the longest.
-    k = int(np.argmin(np.where(ok, am, np.inf)))
-    best_time = times[k]
     return TargetResult(
         name=target.name,
         priority=target.priority,
@@ -389,7 +399,7 @@ def _plan_target(observer: Observer, site: Site, target: Target,
         ),
         min_airmass=float(am[k]),
         best_time=best_time,
-        moon_sep_deg=moon_separation_deg(target.coord, best_time, site.location),
+        moon_sep_deg=separation,
     )
 
 
@@ -397,7 +407,8 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
                has_priority: bool = False,
                max_airmass: float = AIRMASS_LIMIT,
                horizon_deg: float = 0.0,
-               rank_by: str = "longest") -> NightPlan:
+               rank_by: str = "longest",
+               min_moon_sep_deg: float = 0.0) -> NightPlan:
     """Build the plan for the astronomical night beginning on `date_str`.
 
     The date is anchored in UTC: the plan covers the first astronomical
@@ -411,6 +422,10 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
     of 0 is the ideal flat horizon.  After priority, `rank_by` selects
     the longest window or total observable time across all windows.
     """
+    if not 0 <= min_moon_sep_deg <= 180:
+        raise TonightError(
+            f"bad --min-moon-sep-deg {min_moon_sep_deg:g}, must be between 0 and 180"
+        )
     if rank_by not in ("longest", "total"):
         raise TonightError(f"bad --rank-by {rank_by!r} — expected longest or total")
     if not isinstance(date_str, str) or not re.fullmatch(
@@ -483,7 +498,8 @@ def plan_night(site: Site, targets: list[Target], date_str: str,
     illum = float(moon_illumination(mid))
 
     results = [
-        _plan_target(observer, site, t, times, max_airmass, horizon_deg)
+        _plan_target(observer, site, t, times, max_airmass, horizon_deg,
+                     min_moon_sep_deg)
         for t in targets
     ]
     observable = [r for r in results if r.observable]
