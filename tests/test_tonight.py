@@ -302,6 +302,39 @@ class TestHorizonDeg(unittest.TestCase):
             write_plan_csv(explicit, str(new))
             self.assertEqual(old.read_bytes(), new.read_bytes())
 
+    def demo_windows(self, *options):
+        example = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.csv"
+            code, summary, err = run_cli([
+                "plan", str(example), "--site", SITE, "--date", DATE,
+                *options, "--out", str(path),
+            ])
+            self.assertEqual(code, 0, err)
+            with path.open(encoding="utf-8", newline="") as csvfile:
+                hours = {
+                    row["name"]: float(row["total_window_hours"] or 0)
+                    for row in csv.DictReader(csvfile)
+                }
+        return summary, hours
+
+    def test_demo_airmass_limit_already_excludes_the_lowest_20_degrees(self):
+        _, flat = self.demo_windows()
+        summary, clipped = self.demo_windows("--horizon-deg", "20")
+        self.assertIn("Horizon: targets must clear 20 degrees", summary)
+        self.assertEqual(clipped, flat)
+
+    def test_demo_horizon_clips_windows_at_the_same_relaxed_airmass(self):
+        _, flat = self.demo_windows("--max-airmass", "4")
+        summary, clipped = self.demo_windows(
+            "--max-airmass", "4", "--horizon-deg", "20",
+        )
+        self.assertIn("Horizon: targets must clear 20 degrees", summary)
+        self.assertEqual(clipped.keys(), flat.keys())
+        for name in flat:
+            self.assertLessEqual(clipped[name], flat[name], name)
+        self.assertLess(clipped["Acrux"], flat["Acrux"])
+
     def test_high_horizon_shrinks_or_hides_demo_targets(self):
         example = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
         text = example.read_text(encoding="utf-8")
