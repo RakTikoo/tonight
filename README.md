@@ -135,6 +135,14 @@ priority 10.) The CSV has one row per target with the window in UTC
 and local solar time, window length, minimum airmass, best time, Moon
 separation and the unobservable reasons.
 
+For a site with a 20° ridge, try
+`tonight plan examples/targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --max-airmass 4 --horizon-deg 20 --out plan_horizon.csv`.
+The summary states the horizon. Run it again without `--horizon-deg 20`
+and write to `plan_flat.csv`. Compare `total_window_hours` by target:
+the ridge cuts about an hour from Acrux and gives no target more time.
+Keep `--max-airmass 4` in both runs because the default limit of 2
+already excludes everything below 30°.
+
 ## About the times — please read
 
 Every time is printed in **UTC**, plus a **local solar time** derived
