@@ -266,6 +266,17 @@ class TestMaxAirmass(unittest.TestCase):
 
 
 class TestMinMoonSepDeg(unittest.TestCase):
+    def test_demo_moon_cutoff_excludes_tarantula_but_keeps_m42(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
+        code, out, err = run_cli(["plan", str(path), "--site", SITE, "--date", DATE,
+                                  "--min-moon-sep-deg", "100"])
+        self.assertEqual(code, 0, err)
+        planned, rejected = out.split("Unobservable tonight:")
+        self.assertIn("M42 Orion Nebula", planned)
+        self.assertNotIn("Tarantula Nebula", planned)
+        self.assertIn("Tarantula Nebula — Moon separation", rejected)
+        self.assertIn("below the minimum of 100 degrees", rejected)
+
     def test_demo_and_limits(self):
         path = Path(__file__).resolve().parents[1] / "examples" / "targets.csv"
         args = ["plan", str(path), "--site", SITE, "--date", DATE]

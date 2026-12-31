@@ -135,6 +135,18 @@ priority 10.) The CSV has one row per target with the window in UTC
 and local solar time, window length, minimum airmass, best time, Moon
 separation and the unobservable reasons.
 
+To keep at least 100° between each target and the Moon, repeat the demo with
+`tonight plan examples/targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --min-moon-sep-deg 100`.
+M42 moves to first place and the Tarantula Nebula drops out of the plan:
+
+```text
+Observe in this order:
+ 1. M42 Orion Nebula — up 01:21->07:54 UTC (6.5 h), best airmass 1.11 at 04:40 UTC, Moon 101 deg away
+...
+Unobservable tonight:
+ - Tarantula Nebula — Moon separation 89.87 degrees is below the minimum of 100 degrees
+```
+
 For a site with a 20° ridge, try
 `tonight plan examples/targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --max-airmass 4 --horizon-deg 20 --out plan_horizon.csv`.
 The summary states the horizon. Run it again without `--horizon-deg 20`
