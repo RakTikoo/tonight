@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Never rises above airmass 2 at this site — tonight by RakTikoo</title>
+<meta name="description" content="A target on your list is up in the daytime sky and in every catalogue, but from your site it never gets high enough to observe. tonight says so in plain words — 'never rises above airmass 2 at this site (highest it ever gets: 17 degrees)' — instead of leaving it in the plan. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Never rises above airmass 2 at this site</h1>
+
+<p>A target can be a fine object, in season, and on your list — and
+still be unobservable from where you stand, because from your
+latitude it never climbs above the airmass limit you are willing to
+observe at. Planning tools that only rank what is up leave you to
+discover this at the telescope.
+<a href="https://github.com/RakTikoo/tonight">tonight</a> plans the
+night from a target list, a site and a date, and lists every target
+it cannot schedule under "Unobservable tonight" with a plain reason
+— including how high the target actually gets.</p>
+
+<h2>Install</h2>
+
+<pre><code>pip install tonight</code></pre>
+
+<p>(Python 3.10+; installs Astropy and astroplan. Everything runs
+offline.)</p>
+
+<h2>The failure, on the shipped example</h2>
+
+<p>The repository ships <code>examples/targets.csv</code> — five
+targets, planned for a site near Cerro Tololo, Chile, on the night
+of 2026-12-15. Four get windows. The fifth is M31, the Andromeda
+Galaxy, at declination +41° — from latitude −31° it barely clears
+the horizon:</p>
+
+<pre><code>$ tonight plan examples/targets.csv --site "-31.2733,-70.7033,2300" --date 2026-12-15 --out plan.csv
+Night plan — 2026-12-15
+Site: lat -31.2733, lon -70.7033, height 2300 m
+Astronomical night: 2026-12-16 01:21 UTC -&gt; 2026-12-16 07:54 UTC  (local solar 20:39 -&gt; 03:11, UTC-4.71h from longitude)
+Moon illumination tonight: 40%
+
+Observe in this order:
+ 1. Tarantula Nebula — up 01:21-&gt;07:54 UTC (6.5 h), best airmass 1.27 at 04:40 UTC, Moon 90 deg away
+ 2. M42 Orion Nebula — up 01:21-&gt;07:54 UTC (6.5 h), best airmass 1.11 at 04:40 UTC, Moon 101 deg away
+ 3. Acrux — up 05:53-&gt;07:54 UTC (2.0 h), best airmass 1.45 at 07:54 UTC, Moon 111 deg away
+ 4. Omega Centauri — up 07:18-&gt;07:54 UTC (0.6 h), best airmass 1.70 at 07:54 UTC, Moon 118 deg away
+
+Unobservable tonight:
+ - M31 Andromeda Galaxy — never rises above airmass 2 at this site (highest it ever gets: 17 degrees)
+
+Full plan written to plan.csv</code></pre>
+
+<p>The same reason is carried into the plan CSV, so it survives in
+whatever you do with the file afterwards:</p>
+
+<pre><code>rank,name,priority,status,reason,...
+,M31 Andromeda Galaxy,0,unobservable,never rises above airmass 2 at this site (highest it ever gets: 17 degrees),...</code></pre>
+
+<p>The limit in that sentence is the default
+<code>--max-airmass 2.0</code> (30° altitude). Loosening it to 2.5
+would not save M31 — 17 degrees is airmass ~3.4 — and the plan would
+still say so, with the new number. Other plain reasons the planner
+gives include a target that is up in daylight only, and a target too
+close to the Moon when you set <code>--min-moon-sep-deg</code>.</p>
+
+<h2>Honest limits</h2>
+
+<p>The accuracy is planning-grade: airmass uses the plane-parallel
+approximation on a 5-minute grid, so window edges are good to a few
+minutes — not a substitute for your mount's software at the
+telescope. Earth-rotation data is astropy's bundled IERS-B (the
+tool runs fully offline), and Moon positions come from the built-in
+ephemeris, not the JPL tables. The printed "local" times are mean
+solar time derived from longitude, <strong>not</strong> your civil
+time zone — use the UTC column for anything that must be exact.
+One site, one night, one target list; no weather, no equipment or
+exposure planning. The full limits list is in the
+<a href="https://github.com/RakTikoo/tonight">repository README</a>;
+the numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/tonight">tonight by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
