@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan tonight's observing — tonight web planner</title>
+<meta name="description" content="Plan one night of observing in your browser: give a target list, a site and a date, and get a ranked plan with windows, best airmass and Moon separation. Free, no install, nothing is uploaded: the real tonight planner runs in your browser.">
+<style>
+  :root{--ink:#1c2733;--muted:#5a6a78;--line:#d4dde4;--bg:#f6f8fa;--panel:#fff;--accent:#8a5a0a;--ok:#1d7a3a;--bad:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  main{max-width:880px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:28px;margin:0 0 4px} h1 .name{color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 18px}
+  label{font-weight:600;display:block;margin-bottom:6px}
+  textarea{width:100%;min-height:130px;resize:vertical;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);background:#fbfcfd}
+  input[type=text],input[type=date],select{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);background:#fff;width:100%}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:12px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;padding:9px 18px}
+  button.secondary{background:#fff;color:var(--accent)} button:disabled{opacity:.55;cursor:wait}
+  .status{color:var(--muted)} .verdict{font-size:20px;font-weight:700;margin:0 0 6px}
+  .verdict.valid{color:var(--ok)} .verdict.invalid{color:var(--bad)}
+  pre.out{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#fbfcfd;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0 0}
+  .hidden{display:none}
+  .fineprint{color:var(--muted);font-size:14px} a{color:var(--accent)}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #ddd;font-size:.9rem;color:#555}
+  .panel.dragging{outline:2px dashed var(--accent);outline-offset:-6px}
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="name">tonight</span> — plan one night of observing</h1>
+  <p class="sub">
+    Paste or upload a target list, state the observing site and the date, and get
+    a ranked plan for the astronomical night: when each target is up, how good it
+    gets (best airmass), how far it stays from the Moon, and which targets cannot
+    be observed that night at all — with the reason. It runs entirely in your
+    browser; <strong>nothing is uploaded</strong>.
+  </p>
+
+  <div class="panel" id="dropPanel">
+    <label for="csv">Target list (CSV: name, ra, dec, optional priority)</label>
+    <textarea id="csv" spellcheck="false" placeholder="name,ra,dec,priority&#10;M42 Orion Nebula,83.822,-5.391,&#10;..."></textarea>
+    <div class="grid">
+      <div>
+        <label for="site">Observing site — "lat,lon,height_m"</label>
+        <input type="text" id="site" placeholder='e.g. -31.2733,-70.7033,2300 (Cerro Tololo)'>
+      </div>
+      <div>
+        <label for="date">Night date</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label for="rankby">Rank by</label>
+        <select id="rankby">
+          <option value="longest">longest window first</option>
+          <option value="total">total observable time first</option>
+        </select>
+      </div>
+      <div>
+        <label for="maxair">Maximum airmass that still counts as observable</label>
+        <input type="text" id="maxair" value="2.0">
+      </div>
+      <div>
+        <label for="horizon">Obstructed horizon, degrees (optional)</label>
+        <input type="text" id="horizon" value="0">
+      </div>
+      <div>
+        <label for="moonsep">Minimum Moon separation, degrees (optional)</label>
+        <input type="text" id="moonsep" value="0">
+      </div>
+    </div>
+    <div class="row">
+      <button id="run" disabled>Loading the planner…</button>
+      <button id="sample" class="secondary" type="button">Try the sample night</button>
+      <span><label for="file" style="display:inline;font-weight:400;">or upload a target list:</label>
+      <input id="file" type="file" accept=".csv,.vot,.xml,.fits,.fit,.fts"></span>
+    </div>
+    <p class="status" id="status">Loading the planner (a few seconds, first visit only)…</p>
+  </div>
+
+  <div class="panel hidden" id="resultPanel">
+    <p class="verdict" id="verdict"></p>
+    <pre class="out" id="summary"></pre>
+    <pre class="out hidden" id="notes"></pre>
+    <div class="row">
+      <button id="dlcsv" class="secondary" type="button">Download plan CSV</button>
+      <button id="report" class="secondary" type="button">Download shareable report (HTML)</button>
+    </div>
+    <p class="fineprint">The report is one self-contained HTML file with the plan summary and the full plan table — save it, or share it with your observing group.</p>
+  </div>
+
+  <p class="fineprint">
+    The browser planner runs the same tonight code as the installable tool, on
+    the browser's own Astropy (7.0) with astroplan 1.0 — the versions this page
+    can load — where the installable tool uses the current Astropy. One data
+    difference, stated plainly: the browser Astropy's bundled Earth-rotation
+    (IERS) predictions are too old for recent dates, so this page selects
+    Astropy's bundled IERS-B table instead — the fallback tonight itself is
+    designed to use offline. For dates beyond that table's coverage Astropy
+    prints its own warnings (shown under the plan), and times can carry a
+    sub-second error; the installable tool with a current Astropy does not
+    have that limit. The project's CI runs both versions over the same nights
+    — the sample night, a re-ranked and a Moon-filtered variant, and two bad
+    inputs — and requires every printed figure to match exactly.
+    Free and open source (MIT) —
+    <a href="https://github.com/RakTikoo/tonight">the tonight repository</a>
+    has the full details and the installable version.
+  </p>
+
+  <footer>
+    <p><a href="index.html">tonight</a> · <a href="never-rises-above-airmass-2.html">When a target never rises above airmass 2</a></p>
+    <p><a href="https://github.com/RakTikoo/tonight">tonight by RakTikoo</a> — free and open source (MIT)</p>
+    <p>More free checkers: <a href="https://raktikoo.github.io/bjd/check.html">bjd time converter</a> · <a href="https://raktikoo.github.io/epochmatch/check.html">epochmatch catalogue matcher</a> · <a href="https://raktikoo.github.io/fitspeek/check.html">fitspeek header check</a> · <a href="https://raktikoo.github.io/fitslog/check.html">fitslog FITS check</a> · <a href="https://raktikoo.github.io/">all the tools at raktikoo.github.io</a></p>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+"use strict";
+const SAMPLE = "name,ra,dec,priority\nTarantula Nebula,84.677,-69.101,10\nM42 Orion Nebula,83.822,-5.391,\nOmega Centauri,201.697,-47.477,\nAcrux,186.649,-63.099,\nM31 Andromeda Galaxy,10.685,41.269,\n";
+let pyodide=null, lastResult=null, lastPlanCsv="", fileBytes=null, fileName="targets.csv";
+const $=(id)=>document.getElementById(id);
+async function init(){
+  pyodide=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
+  await pyodide.loadPackage(["astropy","micropip"]);
+  const micropip=pyodide.pyimport("micropip");
+  await micropip.install("astroplan==1.0");
+  pyodide.FS.mkdir("/pkg"); pyodide.FS.mkdir("/pkg/tonight"); pyodide.FS.mkdir("/work");
+  for(const f of ["__init__.py","__main__.py","cli.py","core.py"]){
+    const r=await fetch("py/tonight/"+f); if(!r.ok) throw new Error("could not load "+f);
+    pyodide.FS.writeFile("/pkg/tonight/"+f, await r.text());
+  }
+  pyodide.runPython("import sys; sys.path.insert(0,'/pkg')\nfrom astropy.utils import iers\niers.earth_orientation_table.set(iers.IERS_B.open())");
+  const today=new Date(); $("date").value=today.toISOString().slice(0,10);
+  $("status").textContent="Planner ready. It runs the same code as the tonight tool you can install, here in your browser.";
+  const b=$("run"); b.disabled=false; b.textContent="Plan the night";
+}
+function esc(s){return String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function buildArgv(){
+  const a=["plan","/work/"+fileName,"--site",$("site").value.trim(),"--date",$("date").value,"--out","/work/plan.csv",
+           "--rank-by",$("rankby").value,"--max-airmass",$("maxair").value.trim()||"2.0",
+           "--horizon-deg",$("horizon").value.trim()||"0","--min-moon-sep-deg",$("moonsep").value.trim()||"0"];
+  return a;
+}
+async function runPlan(){
+  const text=$("csv").value;
+  if(!fileBytes && !text.trim()){ $("status").textContent="Paste a target list, upload one, or use the sample first."; return; }
+  if(!$("site").value.trim()){ $("status").textContent="State the observing site first — tonight does not guess it."; return; }
+  if(!$("date").value){ $("status").textContent="Pick the night date first."; return; }
+  const bytes=fileBytes||new TextEncoder().encode(text);
+  pyodide.globals.set("inp", bytes); pyodide.globals.set("fname", fileName);
+  pyodide.globals.set("argv", buildArgv());
+  const jsonText=pyodide.runPython([
+    "import io, json, os, contextlib",
+    "try:",
+    "    os.remove('/work/plan.csv')",
+    "except OSError:",
+    "    pass",
+    "open('/work/'+fname,'wb').write(bytes(inp.to_py()))",
+    "from tonight import cli",
+    "_o, _e = io.StringIO(), io.StringIO()",
+    "try:",
+    "    with contextlib.redirect_stdout(_o), contextlib.redirect_stderr(_e):",
+    "        _code = cli.main([str(x) for x in argv.to_py()])",
+    "except SystemExit as _x:",
+    "    _code = _x.code if isinstance(_x.code, int) else 2",
+    "_r = {'code': _code, 'stdout': _o.getvalue(), 'stderr': _e.getvalue(), 'plan_csv': open('/work/plan.csv').read() if os.path.exists('/work/plan.csv') else ''}",
+    "json.dumps(_r)"
+  ].join("\n"));
+  lastResult=JSON.parse(jsonText); lastPlanCsv=lastResult.plan_csv||""; showResult();
+}
+function showResult(){
+  const r=lastResult, panel=$("resultPanel"); panel.classList.remove("hidden");
+  const v=$("verdict");
+  if(r.code===0){
+    v.textContent="PLAN READY"; v.className="verdict valid";
+    $("summary").textContent=r.stdout.replaceAll("/work/","").trim();
+  }else{
+    v.textContent="NO PLAN — the run stopped"; v.className="verdict invalid";
+    $("summary").textContent=(r.stderr||"").trim()||(r.stdout||"").trim();
+  }
+  const notes=$("notes");
+  const warn=(r.stderr||"").trim();
+  if(r.code===0 && warn){ notes.classList.remove("hidden"); notes.textContent="Notes from the run (Astropy):\n"+warn; }
+  else notes.classList.add("hidden");
+  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function buildReport(){
+  const rows=lastPlanCsv.trim().split("\n").map((ln,i)=>"<tr>"+ln.split(",").map(c=>"<"+(i===0?"th":"td")+">"+esc(c)+"</"+(i===0?"th":"td")+">").join("")+"</tr>").join("\n");
+  return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>tonight plan — "+esc($("date").value)+"</title><style>body{font:15px/1.55 -apple-system,'Segoe UI',Roboto,sans-serif;color:#1c2733;max-width:980px;margin:0 auto;padding:28px 18px}table{border-collapse:collapse;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}td,th{border:1px solid #d4dde4;padding:4px 8px}pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f6f8fa;border:1px solid #d4dde4;border-radius:8px;padding:10px}footer{margin-top:2rem;color:#5a6a78;font-size:.9rem}</style></head><body>"
+    +"<h1>Night plan — "+esc($("date").value)+"</h1><pre>"+esc((lastResult.stdout||"").replaceAll("/work/","").trim())+"</pre>"
+    +"<table>"+rows+"</table>"
+    +"<footer><p>Checked by <a href=\"https://raktikoo.github.io/tools/tonight/\">tonight</a> · <a href=\"https://github.com/RakTikoo/tonight\">tonight by RakTikoo</a> — free and open source (MIT)</p></footer></body></html>";
+}
+$("run").addEventListener("click", runPlan);
+$("sample").addEventListener("click", ()=>{
+  fileBytes=null; fileName="targets.csv";
+  $("csv").value=SAMPLE; $("site").value="-31.2733,-70.7033,2300"; $("date").value="2026-12-15";
+  $("rankby").value="longest"; $("maxair").value="2.0"; $("horizon").value="0"; $("moonsep").value="0";
+  if(pyodide) runPlan();
+});
+async function loadFile(file){
+  if(!file) return;
+  fileName=file.name; fileBytes=new Uint8Array(await file.arrayBuffer());
+  if(/\.csv$|\.vot$|\.xml$/i.test(file.name)){ $("csv").value=await file.text(); }
+}
+$("file").addEventListener("change", (ev)=>{ loadFile(ev.target.files[0]); });
+const dropPanel=$("dropPanel");
+["dragenter","dragover"].forEach(t=>dropPanel.addEventListener(t,(ev)=>{ ev.preventDefault(); dropPanel.classList.add("dragging"); }));
+["dragleave","drop"].forEach(t=>dropPanel.addEventListener(t,(ev)=>{ ev.preventDefault(); dropPanel.classList.remove("dragging"); }));
+dropPanel.addEventListener("drop",(ev)=>{ const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0]; if(f) loadFile(f); });
+$("csv").addEventListener("input", ()=>{ fileBytes=null; fileName="targets.csv"; });
+$("dlcsv").addEventListener("click", ()=>{ if(!lastPlanCsv) return; const blob=new Blob([lastPlanCsv],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="tonight-plan-"+$("date").value+".csv"; a.click(); URL.revokeObjectURL(a.href); });
+$("report").addEventListener("click", ()=>{ if(!lastResult||lastResult.code!==0) return; const blob=new Blob([buildReport()],{type:"text/html"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="tonight-report-"+$("date").value+".html"; a.click(); URL.revokeObjectURL(a.href); });
+init().catch((err)=>{ $("status").textContent="The planner could not be loaded ("+err.message+"). Check your connection and reload the page."; });
+</script>
+</body>
+</html>
