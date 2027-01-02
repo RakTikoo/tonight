@@ -7,6 +7,8 @@
 
 ![tonight terminal demo](docs/demo.gif)
 
+**Web page:** https://raktikoo.github.io/tools/tonight/
+
 ## Install
 
 ```console
